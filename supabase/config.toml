@@ -1,0 +1,5 @@
+project_id = "derp-function"
+
+# DERP clients cannot send an Authorization header on the websocket upgrade
+[functions.derp]
+verify_jwt = false
