@@ -1117,6 +1117,17 @@ const edgeRuntime = (globalThis as { EdgeRuntime?: { waitUntil(promise: Promise<
 
 export default {
 	fetch(request: Request): Response {
+		const { pathname } = new URL(request.url);
+		if (pathname.endsWith('/derp/probe') || pathname.endsWith('/derp/latency-check')) {
+			if (request.method !== 'GET' && request.method !== 'HEAD') {
+				return new Response('bogus probe method\n', {
+					status: 405,
+					headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
+				});
+			}
+			return new Response(null, { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } });
+		}
+
 		if ((request.headers.get('Upgrade') ?? '').toLowerCase() !== 'websocket') {
 			return new Response('derp server - connect with a DERP client over a websocket\n', {
 				headers: { 'Content-Type': 'text/plain; charset=utf-8' },

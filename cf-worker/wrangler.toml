@@ -2,7 +2,6 @@ name = "derp"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 routes = [
-  { pattern = "<host>", custom_domain = true }
 ]
 
 # All websocket connections are routed to this single Durable Object, so every peer shares one
@@ -12,8 +11,7 @@ routes = [
 # Secret DERP URLs are unlocked by `GET /derpmap.json?s=<name>`. Configure multiple entries in
 # `wrangler secret put DERP_SECRETS` as `s=<name> v=<url>` or `<name>=<url>` pairs (newline,
 # comma or space separated), or as a JSON object {"<name>": "<url>"}; `DERP_SECRET_<NAME>` bindings
-# also work.
-#   s=sbp v=https://sbp.com/functions/v1/derp
+# and plain `<name>` bindings (e.g. `wrangler secret put sbp` with a URL value) also work.
 #   foo=https://example.com/functions/v1/derp
 [durable_objects]
 bindings = [{ name = "RELAY", class_name = "DerpRelay" }]

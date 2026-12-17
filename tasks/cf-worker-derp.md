@@ -22,7 +22,7 @@ Port the Supabase DERP relay to a Cloudflare Worker in `cf-worker/`.
 ## DERP map and deploy
 
 - Added `cf-worker/derpmap.json` served at `/derpmap.json`: region 900 = worker DERP at
-  `<host>` (no STUN, `STUNPort: -1`, `Endpoint: /api/test/derp`) plus STUN-only
+  `<host>` (resolved from the request hostname; no STUN, `STUNPort: -1`, `Endpoint: /api/test/derp`) plus STUN-only
   `stun.cloudflare.com:3478`, region 901 = same worker DERP plus STUN-only
   `stun.chat.bilibili.com:3478`, `OmitDefaultRegions: true`. Websocket upgrades are handled on
   `/derp` and `/api/test/derp`.

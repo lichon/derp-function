@@ -44,10 +44,30 @@ function plainText(): Response {
 	});
 }
 
+function isProbePath(pathname: string): boolean {
+	return pathname.endsWith('/derp/probe') || pathname.endsWith('/derp/latency-check');
+}
+
+function probeResponse(request: Request): Response {
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		return new Response('bogus probe method\n', {
+			status: 405,
+			headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
+		});
+	}
+	return new Response(null, { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } });
+}
+
 function positiveEnv(value: string | undefined): number | undefined {
 	const parsed = Number(value ?? '');
 	return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
+
+const DERP_MAP_CORS = {
+	'Access-Control-Allow-Origin': '*',
+	'Access-Control-Allow-Headers': 'Tailcat-Mode, Content-Type',
+	'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+};
 
 type SecretEndpoint = { hostName: string; port: number; endpoint: string };
 
@@ -117,16 +137,28 @@ function resolveSecret(env: Env, name: string): SecretEndpoint | undefined {
 	return undefined;
 }
 
+function resolveHost(map: DerpMap, hostName: string): DerpMap {
+	const resolved = structuredClone(map);
+	for (const region of Object.values(resolved.Regions)) {
+		for (const node of region.Nodes) {
+			if (node.HostName === '<host>') node.HostName = hostName;
+		}
+	}
+	return resolved;
+}
+
 function derpMapResponse(url: URL, env: Env): Response {
 	const secretName = url.searchParams.get('s');
+	const map = resolveHost(baseMap, url.hostname);
 	if (secretName === null) {
-		return Response.json(baseMap, { headers: { 'Cache-Control': 'public, max-age=300' } });
+		return Response.json(map, {
+			headers: { ...DERP_MAP_CORS, 'Cache-Control': 'public, max-age=300', Vary: 'Host' },
+		});
 	}
 	if (!/^[A-Za-z0-9_-]+$/.test(secretName)) return new Response('invalid secret name\n', { status: 400 });
 	const secret = resolveSecret(env, secretName);
 	if (secret === undefined) return new Response('unknown secret\n', { status: 404 });
 
-	const map = structuredClone(baseMap);
 	for (const region of Object.values(map.Regions)) {
 		for (const node of region.Nodes) {
 			if (node.STUNOnly) continue;
@@ -135,13 +167,17 @@ function derpMapResponse(url: URL, env: Env): Response {
 			node.Endpoint = secret.endpoint;
 		}
 	}
-	return Response.json(map, { headers: { 'Cache-Control': 'private, no-store' } });
+	return Response.json(map, { headers: { ...DERP_MAP_CORS, 'Cache-Control': 'private, no-store' } });
 }
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
-		if (url.pathname === '/derpmap.json') return derpMapResponse(url, env);
+		if (url.pathname === '/derpmap.json') {
+			if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: DERP_MAP_CORS });
+			return derpMapResponse(url, env);
+		}
+		if (isProbePath(url.pathname)) return probeResponse(request);
 		if (!isUpgrade(request)) return plainText();
 		// Every connection goes to one Durable Object, so the peer table is shared by all peers.
 		return env.RELAY.get(env.RELAY.idFromName('derp')).fetch(request);

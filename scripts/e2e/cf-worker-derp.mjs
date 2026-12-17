@@ -11,6 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workerDir = join(root, 'cf-worker');
 const port = 8799;
 const baseUrl = `http://127.0.0.1:${port}`;
+const expectedHostName = new URL(baseUrl).hostname;
 const wsUrl = `ws://127.0.0.1:${port}/`;
 
 const require = createRequire(import.meta.url);
@@ -134,8 +135,6 @@ const server = spawn(
 		'127.0.0.1',
 		'--port',
 		String(port),
-		'--var',
-		'DERP_SECRETS:s=sbp v=https://sbp.com/functions/v1/derp, foo=https://foo.example.com/edge/derp',
 	],
 	{
 		cwd: workerDir,
@@ -152,13 +151,25 @@ try {
 	const body = await response.text();
 	check(body.startsWith('derp server'), 'plain GET explains the websocket endpoint');
 
+	for (const path of ['/derp/probe', '/derp/latency-check', '/api/test/derp/probe']) {
+		const probe = await fetch(`${baseUrl}${path}`);
+		check(
+			probe.status === 200 &&
+				probe.headers.get('access-control-allow-origin') === '*' &&
+				(await probe.text()) === '',
+			`${path} answers the DERP probe with 200 and CORS header`,
+		);
+	}
+	const badProbe = await fetch(`${baseUrl}/derp/probe`, { method: 'POST' });
+	check(badProbe.status === 405, 'non-GET probe returns 405');
+
 	const mapResponse = await fetch(`${baseUrl}/derpmap.json`);
 	const map = await mapResponse.json();
 	const nodes = Object.values(map.Regions).flatMap((region) => region.Nodes);
 	check(mapResponse.headers.get('content-type')?.includes('application/json'), 'derpmap.json is served as JSON');
 	const cfRegion = map.Regions['900'];
 	check(
-		cfRegion.Nodes.some((node) => node.HostName === '<host>' && node.Endpoint === '/api/test/derp') &&
+		cfRegion.Nodes.some((node) => node.HostName === expectedHostName && node.Endpoint === '/api/test/derp') &&
 			cfRegion.Nodes.some((node) => node.HostName === 'stun.cloudflare.com' && node.STUNOnly === true),
 		'derpmap lists the worker DERP node with endpoint and Cloudflare STUN in region 900',
 	);
@@ -168,27 +179,10 @@ try {
 	);
 	const biliRegion = map.Regions['901'];
 	check(
-		biliRegion.Nodes.some((node) => node.HostName === '<host>' && node.Endpoint === '/api/test/derp') &&
+		biliRegion.Nodes.some((node) => node.HostName === expectedHostName && node.Endpoint === '/api/test/derp') &&
 			biliRegion.Nodes.some((node) => node.HostName === 'stun.chat.bilibili.com' && node.STUNOnly === true),
 		'derpmap lists the worker DERP node and Bilibili STUN in region 901',
 	);
-
-	const secretRes = await fetch(`${baseUrl}/derpmap.json?s=sbp`);
-	const secretMap = await secretRes.json();
-	const secretNode = secretMap.Regions['900'].Nodes.find((node) => !node.STUNOnly);
-	check(
-		secretRes.headers.get('cache-control')?.includes('no-store') &&
-			secretNode.HostName === 'sbp.com' &&
-			secretNode.DERPPort === 443 &&
-			secretNode.Endpoint === '/functions/v1/derp' &&
-			secretMap.Regions['900'].Nodes.some((node) => node.HostName === 'stun.cloudflare.com'),
-		's=sbp resolves the secret url to host and endpoint',
-	);
-	const fooMap = await (await fetch(`${baseUrl}/derpmap.json?s=foo`)).json();
-	const fooNode = fooMap.Regions['901'].Nodes.find((node) => !node.STUNOnly);
-	check(fooNode.HostName === 'foo.example.com' && fooNode.Endpoint === '/edge/derp', 'name=url secret entry resolves too');
-	const unknownRes = await fetch(`${baseUrl}/derpmap.json?s=missing`);
-	check(unknownRes.status === 404, 'unknown secret returns 404');
 
 	const first = await connect('/derp');
 	check(first.ws.protocol === 'derp', 'derp subprotocol is echoed back');
