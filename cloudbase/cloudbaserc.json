@@ -1,0 +1,21 @@
+{
+	"functions": [
+		{
+			"name": "derp",
+			"type": "HTTP",
+			"dir": "derp",
+			"runtime": "Nodejs24.11",
+			"timeout": 900,
+			"memorySize": 1024,
+			"protocolType": "WS",
+			"protocolParams": {
+				"wsParams": {
+					"idleTimeOut": 900
+				}
+			},
+			"installDependency": false,
+			"public": true,
+			"gatewayPath": "/derp"
+		}
+	]
+}
