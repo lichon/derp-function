@@ -1115,55 +1115,53 @@ const DERP_PROTOCOL = 'derp';
 // set by the Supabase edge runtime, absent when the function is served by plain Deno
 const edgeRuntime = (globalThis as { EdgeRuntime?: { waitUntil(promise: Promise<unknown>): void } }).EdgeRuntime;
 
-export default {
-	fetch(request: Request): Response {
-		const { pathname } = new URL(request.url);
-		if (pathname.endsWith('/derp/probe') || pathname.endsWith('/derp/latency-check')) {
-			if (request.method !== 'GET' && request.method !== 'HEAD') {
-				return new Response('bogus probe method\n', {
-					status: 405,
-					headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
-				});
-			}
-			return new Response(null, { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } });
-		}
-
-		if ((request.headers.get('Upgrade') ?? '').toLowerCase() !== 'websocket') {
-			return new Response('derp server - connect with a DERP client over a websocket\n', {
-				headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+Deno.serve((request: Request): Response => {
+	const { pathname } = new URL(request.url);
+	if (pathname.endsWith('/derp/probe') || pathname.endsWith('/derp/latency-check')) {
+		if (request.method !== 'GET' && request.method !== 'HEAD') {
+			return new Response('bogus probe method\n', {
+				status: 405,
+				headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
 			});
 		}
+		return new Response(null, { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } });
+	}
 
-		// DERP clients offer the `derp` subprotocol and expect it echoed back
-		const offered = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
-			.split(',')
-			.map((value) => value.trim().toLowerCase())
-			.filter((value) => value.length > 0);
-		const protocol = offered.includes(DERP_PROTOCOL) ? DERP_PROTOCOL : undefined;
-
-		// prewarm the bus: the peer may be reconnecting mid-retransmission, so LISTEN must be live
-		// before the handshake rather than after the first peer registers
-		void bus?.start();
-
-		// Deno closes idle websockets after 30s by default, relayed packets can be much rarer
-		const { socket, response } = Deno.upgradeWebSocket(request, {
-			protocol,
-			idleTimeout: 0,
+	if ((request.headers.get('Upgrade') ?? '').toLowerCase() !== 'websocket') {
+		return new Response('derp server - connect with a DERP client over a websocket\n', {
+			headers: { 'Content-Type': 'text/plain; charset=utf-8' },
 		});
-		// Deno defaults to `blob`, the DERP protocol needs raw bytes
-		socket.binaryType = 'arraybuffer';
+	}
 
-		// the HTTP request is finished after the upgrade, keep the isolate alive until the socket closes
-		let resolveClosed!: () => void;
-		const closed = new Promise<void>((resolve) => {
-			resolveClosed = resolve;
-		});
-		socket.addEventListener('close', () => resolveClosed());
-		socket.addEventListener('error', () => resolveClosed());
-		edgeRuntime?.waitUntil(closed);
+	// DERP clients offer the `derp` subprotocol and expect it echoed back
+	const offered = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
+		.split(',')
+		.map((value) => value.trim().toLowerCase())
+		.filter((value) => value.length > 0);
+	const protocol = offered.includes(DERP_PROTOCOL) ? DERP_PROTOCOL : undefined;
 
-		new RelayConnection(socket).start();
+	// prewarm the bus: the peer may be reconnecting mid-retransmission, so LISTEN must be live
+	// before the handshake rather than after the first peer registers
+	void bus?.start();
 
-		return response;
-	},
-};
+	// Deno closes idle websockets after 30s by default, relayed packets can be much rarer
+	const { socket, response } = Deno.upgradeWebSocket(request, {
+		protocol,
+		idleTimeout: 0,
+	});
+	// Deno defaults to `blob`, the DERP protocol needs raw bytes
+	socket.binaryType = 'arraybuffer';
+
+	// the HTTP request is finished after the upgrade, keep the isolate alive until the socket closes
+	let resolveClosed!: () => void;
+	const closed = new Promise<void>((resolve) => {
+		resolveClosed = resolve;
+	});
+	socket.addEventListener('close', () => resolveClosed());
+	socket.addEventListener('error', () => resolveClosed());
+	edgeRuntime?.waitUntil(closed);
+
+	new RelayConnection(socket).start();
+
+	return response;
+});

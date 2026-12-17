@@ -7,3 +7,5 @@
   and `scf_bootstrap` must call `node` from PATH instead of `/var/lang/node24/bin/node`.
 - CloudBase HTTP gateway strips the route prefix by default; enable path transmission on the route
   when the backend matches subpaths (e.g. `/derp/probe`).
+- Never commit Supabase project refs/IDs to git (or docs/task files); refer to the project by name
+  and use `<project-ref>` placeholders.
