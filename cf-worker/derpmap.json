@@ -12,34 +12,19 @@
           "HostName": "<host>",
           "DERPPort": 443,
           "STUNPort": -1,
-          "Endpoint": "/api/test/derp"
+          "Endpoint": "/derp"
         },
         {
           "Name": "900b",
           "RegionID": 900,
-          "HostName": "stun.cloudflare.com",
-          "STUNPort": 3478,
+          "HostName": "stun.nextcloud.com",
+          "STUNPort": 443,
           "STUNOnly": true
-        }
-      ]
-    },
-    "901": {
-      "RegionID": 901,
-      "RegionCode": "cf-bili",
-      "RegionName": "Cloudflare (Bilibili STUN)",
-      "Nodes": [
-        {
-          "Name": "901a",
-          "RegionID": 901,
-          "HostName": "<host>",
-          "DERPPort": 443,
-          "STUNPort": -1,
-          "Endpoint": "/api/test/derp"
         },
         {
-          "Name": "901b",
-          "RegionID": 901,
-          "HostName": "stun.chat.bilibili.com",
+          "Name": "900c",
+          "RegionID": 900,
+          "HostName": "stun.cloudflare.com",
           "STUNPort": 3478,
           "STUNOnly": true
         }

@@ -169,19 +169,22 @@ try {
 	check(mapResponse.headers.get('content-type')?.includes('application/json'), 'derpmap.json is served as JSON');
 	const cfRegion = map.Regions['900'];
 	check(
-		cfRegion.Nodes.some((node) => node.HostName === expectedHostName && node.Endpoint === '/api/test/derp') &&
-			cfRegion.Nodes.some((node) => node.HostName === 'stun.cloudflare.com' && node.STUNOnly === true),
-		'derpmap lists the worker DERP node with endpoint and Cloudflare STUN in region 900',
+		cfRegion.Nodes.some((node) => node.HostName === expectedHostName && node.Endpoint === '/derp') &&
+			cfRegion.Nodes.some(
+				node => node.HostName === 'stun.nextcloud.com' && node.STUNPort === 443 && node.STUNOnly === true,
+			) &&
+			cfRegion.Nodes.some(
+				node => node.HostName === 'stun.cloudflare.com' && node.STUNPort === 3478 && node.STUNOnly === true,
+			),
+		'derpmap lists the worker DERP node plus Nextcloud STUN on 443 and Cloudflare STUN on 3478 in region 900',
 	);
 	check(
 		Object.values(map.Regions).every((region) => region.Nodes.some((node) => !node.STUNOnly)),
 		'no region is STUN-only',
 	);
-	const biliRegion = map.Regions['901'];
 	check(
-		biliRegion.Nodes.some((node) => node.HostName === expectedHostName && node.Endpoint === '/api/test/derp') &&
-			biliRegion.Nodes.some((node) => node.HostName === 'stun.chat.bilibili.com' && node.STUNOnly === true),
-		'derpmap lists the worker DERP node and Bilibili STUN in region 901',
+		nodes.every((node) => node.HostName !== 'stun.chat.bilibili.com'),
+		'no Bilibili STUN node remains',
 	);
 
 	const first = await connect('/derp');
