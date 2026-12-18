@@ -528,7 +528,9 @@ const OWNER_REFRESH_MS = 10_000;
 const OWNER_TTL_MS = 30_000;
 // at most one ask-who-holds per isolate per this interval
 const OWNER_ASK_INTERVAL_MS = 1_000;
-const BUS_IDLE_STOP_MS = 15_000;
+// keep LISTEN open longer than OWNER_TTL_MS and the isolate's warm reuse window: stopping after a
+// short gap churns the postgres session and leaves other isolates holding stale owners
+const BUS_IDLE_STOP_MS = 60_000;
 const BUS_RETRY_MS = 5_000;
 // one ownership snapshot stays far below the notification limit at this many keys
 const MAX_OWNED_KEYS = 40;

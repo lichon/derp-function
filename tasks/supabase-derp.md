@@ -16,3 +16,5 @@ workspace.
   - GET returns the DERP banner (200), `/probe` returns 200, POST `/probe` returns 405.
   - WebSocket upgrade with subprotocol `derp` is echoed and returns a 45-byte FrameServerKey
     (type 1, magic `DERP`).
+- Raised the bus idle stop from 15s to 60s so LISTEN survives the isolate's warm reuse window and
+  outlives `OWNER_TTL_MS`; probe/transient peer disconnects no longer churn the postgres session.
